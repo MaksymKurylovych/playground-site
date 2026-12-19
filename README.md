@@ -16,6 +16,8 @@ Everything runs on free tiers, so hosting the site costs nothing.
   - `auth`: requires login, and every user gets their own data
   - `invite`: only people the admin adds or invites
 - **Admin panel** (`/admin`): manage projects, the CV, members/invites and users. No content is hardcoded.
+- **Maintenance countdown** app: recurring reminders (oil change, filters, anything with an interval) with push notifications on your phone.
+- Installable as an app (PWA) and Vercel Analytics built in.
 - Dark mode, because of course.
 
 ## Tech stack
@@ -39,11 +41,12 @@ src/
     admin/             admin panel
     auth/              auth callback + sign out routes
     api/health/        health check (used by the keep-alive workflow)
+    api/cron/          scheduled jobs (daily maintenance reminders)
   components/          shared UI
   lib/                 supabase clients, auth helpers, data access, types
   playground/
     registry.ts        list of all embedded apps
-    apps/              one folder per app (todo, counter, ...)
+    apps/              one folder per app (todo, maintenance, counter, ...)
   proxy.ts             keeps the auth session fresh, protects /admin and /account
 supabase/
   migrations/          database schema + RLS policies
@@ -120,6 +123,8 @@ cp .env.example .env.local   # fill in the values, see below
    | `SUPABASE_SERVICE_ROLE_KEY` | secret key. Server only, optional; needed for deleting accounts and banning users |
    | `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` locally, the real URL in production |
    | `PLAYGROUND_ZONES` | optional, see [Projects from other repos](#projects-from-other-repos-multi-zones) |
+   | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | optional, enables push reminders, see [Push notifications](#push-notifications) |
+   | `CRON_SECRET` | random string that protects the cron endpoints |
 
 5. Start the dev server and sign up:
    ```bash
@@ -155,6 +160,17 @@ The site is deployed on Vercel:
 2. Add the same environment variables as in `.env.local`, with `NEXT_PUBLIC_SITE_URL` set to the production URL.
 3. Add the production URL to the Supabase redirect URLs (`https://<domain>/**`) and set it as the Site URL.
 
+### Push notifications
+
+The maintenance app can send a daily push reminder (Web Push, no third-party service needed):
+
+1. Generate keys once: `npx web-push generate-vapid-keys`.
+2. Add `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (`mailto:you@example.com`), `CRON_SECRET` and `SUPABASE_SERVICE_ROLE_KEY` to the Vercel project and redeploy.
+3. `vercel.json` registers a daily cron job (`/api/cron/maintenance-reminders`, 07:00 UTC). On the Hobby plan it runs once a day, sometime within that hour.
+4. In the app, tap **Notify me** on each device. On iPhone this only works after *Share → Add to Home Screen* (iOS 16.4+); Android works in the browser.
+
+Each user gets at most one grouped notification per day: when an item enters its reminder window, on the due day, when it becomes overdue, and then weekly while it stays overdue.
+
 ### GitHub Actions
 
 - **CI** runs lint, typecheck, tests and a build on every push and PR.
@@ -175,6 +191,7 @@ The site is deployed on Vercel:
 - [x] Playground with per-project access control
 - [x] Todo app
 - [x] Projects from other repos (multi-zones)
+- [x] Maintenance countdown with push reminders
 - [ ] More playground projects
 - [ ] Custom domain
 - [ ] Image optimization for covers

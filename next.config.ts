@@ -13,6 +13,10 @@ const nextConfig: NextConfig = {
   },
   // Separate apps mounted under /playground/<slug> (see src/lib/zones.ts). beforeFiles lets a zone
   // take over its whole path, including the /playground/[slug] page of this app.
+  async headers() {
+    // The service worker must never be served stale, or users keep an old version.
+    return [{ source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] }];
+  },
   async rewrites() {
     return { beforeFiles: zoneRewrites(parseZones(process.env.PLAYGROUND_ZONES)), afterFiles: [], fallback: [] };
   },

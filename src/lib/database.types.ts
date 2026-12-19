@@ -358,6 +358,155 @@ export type Database = {
           },
         ];
       };
+      maint_categories: {
+        Row: {
+          id: string;
+          project_id: string;
+          owner_id: string;
+          name: string;
+          emoji: string | null;
+          sort_order: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          project_id: string;
+          owner_id?: string;
+          name: string;
+          emoji?: string | null;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          project_id?: string;
+          owner_id?: string;
+          name?: string;
+          emoji?: string | null;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      maint_items: {
+        Row: {
+          id: string;
+          project_id: string;
+          owner_id: string;
+          category_id: string | null;
+          name: string;
+          notes: string;
+          interval_value: number;
+          interval_unit: string;
+          last_done_at: string;
+          remind_days_before: number;
+          last_notified_stage: string | null;
+          last_notified_on: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          project_id: string;
+          owner_id?: string;
+          category_id?: string | null;
+          name: string;
+          notes?: string;
+          interval_value: number;
+          interval_unit: string;
+          last_done_at?: string;
+          remind_days_before?: number;
+          last_notified_stage?: string | null;
+          last_notified_on?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          project_id?: string;
+          owner_id?: string;
+          category_id?: string | null;
+          name?: string;
+          notes?: string;
+          interval_value?: number;
+          interval_unit?: string;
+          last_done_at?: string;
+          remind_days_before?: number;
+          last_notified_stage?: string | null;
+          last_notified_on?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      maint_logs: {
+        Row: {
+          id: string;
+          item_id: string;
+          owner_id: string;
+          done_at: string;
+          note: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          item_id: string;
+          owner_id?: string;
+          done_at: string;
+          note?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          item_id?: string;
+          owner_id?: string;
+          done_at?: string;
+          note?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "maint_logs_item_id_fkey";
+            columns: ["item_id"];
+            isOneToOne: false;
+            referencedRelation: "maint_items";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      push_subscriptions: {
+        Row: {
+          id: string;
+          user_id: string;
+          endpoint: string;
+          p256dh: string;
+          auth: string;
+          user_agent: string;
+          time_zone: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          endpoint: string;
+          p256dh: string;
+          auth: string;
+          user_agent?: string;
+          time_zone?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          endpoint?: string;
+          p256dh?: string;
+          auth?: string;
+          user_agent?: string;
+          time_zone?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {

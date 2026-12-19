@@ -63,7 +63,7 @@ export default async function ProjectPage({ params }: PageProps<"/playground/[sl
       </header>
 
       {entry ? (
-        <Card className="p-6">
+        <Card className="p-3 sm:p-6">
           {decision === "allowed" ? (
             <AppSlot load={entry.load} project={project} user={user} />
           ) : decision === "login-required" ? (

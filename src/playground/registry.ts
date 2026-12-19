@@ -27,6 +27,12 @@ export const registry = {
     needsAuth: true,
     load: () => import("./apps/todo"),
   },
+  maintenance: {
+    name: "Maintenance countdown",
+    description: "Per-user recurring maintenance countdowns with push reminders.",
+    needsAuth: true,
+    load: () => import("./apps/maintenance"),
+  },
   counter: {
     name: "Click counter",
     description: "Tiny client-only demo, works without login.",

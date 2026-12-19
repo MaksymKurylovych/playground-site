@@ -153,9 +153,9 @@ console.log("\nCV + projects visibility");
     db.query(`insert into public.projects (slug, title, status) values ('secret-draft', 'Draft', 'draft')`),
   );
   const pAnon = await as("anon", () => db.query(`select slug from public.projects`));
-  check("anon sees only published projects", pAnon.rows.map((r) => r.slug).join() === "todo");
+  check("anon sees only published projects", !pAnon.rows.some((r) => r.slug === "secret-draft") && pAnon.rows.length > 0);
   const pAdmin = await as(alice, () => db.query(`select slug from public.projects`));
-  check("admin sees drafts", pAdmin.rows.length === 2);
+  check("admin sees drafts", pAdmin.rows.some((r) => r.slug === "secret-draft"));
   const e2 = await throws(() =>
     as(bob, () => db.query(`insert into public.projects (slug, title) values ('x', 'X')`)),
   );
@@ -278,6 +278,99 @@ console.log("\ntodo app (access_mode = auth)");
   await db.query(`delete from auth.users where id=$1`, [bob.id]);
   const left = await db.query(`select count(*)::int n from public.todo_lists`);
   check("deleting a user removes their app data", left.rows[0].n === 0);
+}
+
+console.log("\nmaintenance app");
+{
+  const mp = (await db.query(`select id, access_mode from public.projects where slug='maintenance'`)).rows[0];
+  check("maintenance project registered with login required", mp?.access_mode === "auth");
+  const dave = await mkUser("dave@example.com", "Dave");
+  const erin = await mkUser("erin@example.com", "Erin");
+
+  const e0 = await throws(() =>
+    as("anon", () => db.query(`insert into public.maint_categories (project_id, name) values ($1, 'Car')`, [mp.id])),
+  );
+  check("anon cannot create categories", !!e0, e0);
+
+  const cat = await as(dave, () =>
+    db.query(`insert into public.maint_categories (project_id, name, emoji) values ($1, 'Car', '🚗') returning id`, [mp.id]),
+  );
+  const catId = cat.rows[0].id;
+  const it = await as(dave, () =>
+    db.query(
+      `insert into public.maint_items (project_id, category_id, name, interval_value, interval_unit, last_done_at)
+       values ($1, $2, 'Oil change', 6, 'month', '2026-01-01') returning id, owner_id`,
+      [mp.id, catId],
+    ),
+  );
+  const itemId = it.rows[0].id;
+  check("user creates own item (owner defaults to auth.uid())", it.rows[0].owner_id === dave.id);
+  await as(dave, () => db.query(`insert into public.maint_logs (item_id, done_at) values ($1, '2026-01-01')`, [itemId]));
+
+  const seen = await as(erin, () =>
+    db.query(`select (select count(*) from public.maint_items)::int i, (select count(*) from public.maint_logs)::int l,
+                     (select count(*) from public.maint_categories)::int c`),
+  );
+  check("other users see none of Dave's categories/items/logs", seen.rows[0].i + seen.rows[0].l + seen.rows[0].c === 0);
+  const e1 = await throws(() =>
+    as(erin, () => db.query(`insert into public.maint_logs (item_id, done_at) values ($1, current_date)`, [itemId])),
+  );
+  check("other users cannot log on Dave's item", !!e1, e1);
+  const e2 = await throws(() =>
+    as(erin, () =>
+      db.query(
+        `insert into public.maint_items (project_id, category_id, name, interval_value, interval_unit)
+         values ($1, $2, 'x', 1, 'day')`,
+        [mp.id, catId],
+      ),
+    ),
+  );
+  check("cannot attach an item to someone else's category", !!e2, e2);
+  const e3 = await throws(() =>
+    as(dave, () =>
+      db.query(`insert into public.maint_items (project_id, name, interval_value, interval_unit) values ($1, 'x', 1, 'fortnight')`, [
+        mp.id,
+      ]),
+    ),
+  );
+  check("interval unit validated", !!e3, e3);
+
+  await db.query(`update public.maint_items set last_notified_stage='overdue', last_notified_on=current_date where id=$1`, [itemId]);
+  const e4 = await throws(() =>
+    as(dave, () => db.query(`update public.maint_items set last_notified_stage=null where id=$1`, [itemId])),
+  );
+  check("users cannot tamper with notification bookkeeping", !!e4, e4);
+  await as(dave, () => db.query(`update public.maint_items set last_done_at=current_date where id=$1`, [itemId]));
+  const reset = await db.query(`select last_notified_stage, last_notified_on from public.maint_items where id=$1`, [itemId]);
+  check("marking done resets the reminder cycle", reset.rows[0].last_notified_stage === null && reset.rows[0].last_notified_on === null);
+
+  await as(dave, () => db.query(`delete from public.maint_categories where id=$1`, [catId]));
+  const orphan = await db.query(`select category_id from public.maint_items where id=$1`, [itemId]);
+  check("deleting a category keeps its items (uncategorised)", orphan.rows.length === 1 && orphan.rows[0].category_id === null);
+
+  console.log("\npush subscriptions");
+  await as(dave, () =>
+    db.query(`insert into public.push_subscriptions (endpoint, p256dh, auth) values ('https://push.example/abc', 'k', 'a')`),
+  );
+  const ps = await as(erin, () => db.query(`select id from public.push_subscriptions`));
+  check("users cannot see others' push subscriptions", ps.rows.length === 0);
+  const e5 = await throws(() =>
+    as(erin, () =>
+      db.query(`insert into public.push_subscriptions (user_id, endpoint, p256dh, auth) values ($1, 'https://push.example/x', 'k', 'a')`, [
+        dave.id,
+      ]),
+    ),
+  );
+  check("cannot register a subscription for someone else", !!e5, e5);
+  const e6 = await throws(() =>
+    as(dave, () => db.query(`insert into public.push_subscriptions (endpoint, p256dh, auth) values ('http://insecure', 'k', 'a')`)),
+  );
+  check("push endpoint must be https", !!e6, e6);
+
+  await db.query(`update public.projects set status='draft' where id=$1`, [mp.id]);
+  const hidden = await as(dave, () => db.query(`select id from public.maint_items`));
+  check("unpublished app hides maintenance data", hidden.rows.length === 0);
+  await db.query(`update public.projects set status='published' where id=$1`, [mp.id]);
 }
 
 console.log("\nstorage");

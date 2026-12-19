@@ -103,6 +103,26 @@ body {
   color: var(--fg-muted);
 }
 
+.prose-lite table {
+  border-collapse: collapse;
+  font-size: 0.9em;
+}
+.prose-lite th,
+.prose-lite td {
+  border: 1px solid var(--border);
+  padding: 0.35rem 0.75rem;
+  text-align: left;
+}
+.prose-lite th {
+  background: var(--muted);
+  font-weight: 600;
+}
+.prose-lite img {
+  max-width: 100%;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border);
+}
+
 /* Print-friendly CV: browser "Save as PDF" */
 @media print {
   .no-print {
