@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { isZoneSlug } from "@/lib/zones";
 import { Badge } from "@/components/ui/card";
 import type { Project } from "@/lib/types";
 
@@ -12,11 +13,15 @@ export function AccessBadge({ mode }: { mode: Project["access_mode"] }) {
 }
 
 export function ProjectCard({ project }: { project: Project }) {
-  const href = project.component_key || project.body_md ? `/playground/${project.slug}` : (project.external_url ?? "#");
+  const zone = isZoneSlug(project.slug);
+  const href =
+    zone || project.component_key || project.body_md ? `/playground/${project.slug}` : (project.external_url ?? "#");
   const external = !href.startsWith("/");
+  // Zones are other deployments behind a rewrite: they need a full page load, not client-side navigation.
+  const Anchor = external || zone ? "a" : Link;
 
   return (
-    <Link
+    <Anchor
       href={href}
       target={external ? "_blank" : undefined}
       rel={external ? "noreferrer" : undefined}
@@ -53,6 +58,6 @@ export function ProjectCard({ project }: { project: Project }) {
           </div>
         ) : null}
       </div>
-    </Link>
+    </Anchor>
   );
 }

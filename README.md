@@ -72,6 +72,24 @@ Access control is done in the database, not just in the UI. The `public.can_acce
 4. Add a couple of cases to `supabase/tests/rls.test.mjs` and run `npm run test:db`.
 5. Push the migration (`npm run db:push`), deploy, then create the project in `/admin` and publish it.
 
+### Projects from other repos (multi-zones)
+
+A playground project can also be a completely separate app (its own repo, its own deployment, any framework) that still shows up under `/playground/<slug>` on this site. This uses Next.js [multi-zones](https://nextjs.org/docs/app/guides/multi-zones): the main site proxies that path to the other deployment.
+
+1. In the other app, serve everything under `/playground/<slug>`:
+   - Next.js: `basePath: "/playground/<slug>"` in `next.config.ts`
+   - Vite: `base: "/playground/<slug>/"`
+2. Deploy it (e.g. as its own Vercel project) and check that `https://<other-app>.vercel.app/playground/<slug>` works.
+3. Add it to the `PLAYGROUND_ZONES` environment variable of **this** site and redeploy:
+   ```
+   PLAYGROUND_ZONES=my-game=https://my-game.vercel.app,notes=https://notes-app.vercel.app
+   ```
+4. In `/admin`, create a project with the same slug (no embedded app) so it gets a card in the playground.
+
+Because the zone runs on the same domain, it receives the same Supabase auth cookies. If it uses the same Supabase project, users are already signed in. It can also reuse `can_access_project()` in its own RLS policies. Access control inside the zone is up to that app.
+
+If the zone is a Next.js app that uses Server Actions, add this site's domain to `experimental.serverActions.allowedOrigins` in the zone's config.
+
 ## Getting started
 
 You need Node.js 20+ and a (free) Supabase project.
@@ -101,6 +119,7 @@ cp .env.example .env.local   # fill in the values, see below
    | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | publishable (anon) key |
    | `SUPABASE_SERVICE_ROLE_KEY` | secret key. Server only, optional; needed for deleting accounts and banning users |
    | `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` locally, the real URL in production |
+   | `PLAYGROUND_ZONES` | optional, see [Projects from other repos](#projects-from-other-repos-multi-zones) |
 
 5. Start the dev server and sign up:
    ```bash
@@ -155,6 +174,7 @@ The site is deployed on Vercel:
 - [x] CV page + editor
 - [x] Playground with per-project access control
 - [x] Todo app
+- [x] Projects from other repos (multi-zones)
 - [ ] More playground projects
 - [ ] Custom domain
 - [ ] Image optimization for covers

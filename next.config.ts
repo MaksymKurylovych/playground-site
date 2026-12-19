@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { parseZones, zoneRewrites } from "./src/lib/zones";
 
 const nextConfig: NextConfig = {
   agentRules: false,
@@ -9,6 +10,11 @@ const nextConfig: NextConfig = {
       // Cover/avatar uploads go through server actions; Vercel caps request bodies at 4.5 MB.
       bodySizeLimit: "4.5mb",
     },
+  },
+  // Separate apps mounted under /playground/<slug> (see src/lib/zones.ts). beforeFiles lets a zone
+  // take over its whole path, including the /playground/[slug] page of this app.
+  async rewrites() {
+    return { beforeFiles: zoneRewrites(parseZones(process.env.PLAYGROUND_ZONES)), afterFiles: [], fallback: [] };
   },
   turbopack: {
     rules: {

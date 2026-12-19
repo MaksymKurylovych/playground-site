@@ -15,7 +15,7 @@
     "db:push": "supabase db push --remote",
     "db:types": "supabase gen types typescript --remote > src/lib/database.types.ts",
     "test:db": "node supabase/tests/rls.test.mjs",
-    "test": "node --test src/**/*.test.ts"
+    "test": "node --test 'src/**/*.test.ts'"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
